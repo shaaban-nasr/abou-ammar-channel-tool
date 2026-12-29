@@ -1,0 +1,35 @@
+﻿{
+    "line1":  "مشاهدة ممتعة",
+    "line2":  "مع تحيات",
+    "line3":  "مركز ساتلايت ابو عمار",
+    "line4":  "01094875387",
+    "downloads_dir":  "C:\\Users\\computer\\Downloads",
+    "backup_dir":  "D:\\Timer \u0026 LM\\ملفات القنوات\\_نسخ_أصلية_قبل_التعديل",
+    "targets":  [
+                    {
+                        "name":  "صن بلص داكي (DK)",
+                        "folder":  "D:\\Timer \u0026 LM\\ملفات القنوات\\ملف قنوات صن بلص داكي",
+                        "file_name":  "db_masrawysat_AR.bin",
+                        "match_pattern":  "db_masrawysat*.bin",
+                        "url":  "https://masrawysat.com/chs/%D9%85%D9%84%D9%81-%D9%82%D9%86%D9%88%D8%A7%D8%AA-%D8%B5%D9%86-%D8%A8%D9%84%D8%B5-%D8%AF%D8%A7%D9%83%D9%8A"
+                    },
+                    {
+                        "name":  "فانيلا V1 (1506C / 1512 HSP)",
+                        "folder":  "D:\\Timer \u0026 LM\\ملفات القنوات\\ملف قنوات فانيلا 90% 1506C 1512 HSP V1",
+                        "file_name":  "VANILLA 1506C 1512 HSP V1_masrawysat_AR.bin",
+                        "match_pattern":  "*VANILLA*V1*.bin",
+                        "url":  "https://masrawysat.com/chs/%D9%85%D9%84%D9%81-%D9%82%D9%86%D9%88%D8%A7%D8%AA-%D9%81%D8%A7%D9%86%D9%8A%D9%84%D8%A7-90-1506C-1512-HSP-V1"
+                    },
+                    {
+                        "name":  "فانيلا V2 (HSP V2)",
+                        "folder":  "D:\\Timer \u0026 LM\\ملفات القنوات\\ملف قنوات فانيلا HSP V2",
+                        "file_name":  "VANILLA HSP V2_masrawysat_AR.bin",
+                        "match_pattern":  "*VANILLA*V2*.bin",
+                        "url":  "https://masrawysat.com/chs/%D9%85%D9%84%D9%81-%D9%82%D9%86%D9%88%D8%A7%D8%AA-%D9%81%D8%A7%D9%86%D9%8A%D9%84%D8%A7-HSP-V2"
+                    }
+                ],
+    "editors":  {
+                    "dk":  "D:\\Timer \u0026 LM\\أدوات تعديل القنوات\\برنامج ترتيب قنوات الصن بلص داكى 1506-1507-2507\\el_feel_DK_Channel Editor_plus\\DK_Channel_Editor.exe",
+                    "hsp":  "D:\\Timer \u0026 LM\\أدوات تعديل القنوات\\برنامج ترتيب قنوات الفانليا والشعبى\\HSP Channel Editor_Elfeel\\HSP_Channel_Editor.exe"
+                }
+}
