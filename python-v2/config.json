@@ -1,0 +1,32 @@
+{
+    "line1": "مشاهدة ممتعة",
+    "line2": "مع تحيات",
+    "line3": "مركز ساتلايت ابو عمار",
+    "line4": "01094875387",
+    "downloads_dir": "C:\\Users\\who am i\\Downloads",
+    "backup_dir": "C:\\Users\\who am i\\Downloads\\AbouAmmarChannels\\_نسخ_أصلية_قبل_التعديل",
+    "targets": [
+        {
+            "name": "صن بلص داكي (DK)",
+            "folder": "C:\\Users\\who am i\\Downloads\\AbouAmmarChannels\\ملف قنوات صن بلص داكي",
+            "file_name": "db_masrawysat_AR.bin",
+            "match_pattern": "db_masrawysat*.bin",
+            "url": "https://masrawysat.com/chs/%D9%85%D9%84%D9%81-%D9%82%D9%86%D9%88%D8%A7%D8%AA-%D8%B5%D9%86-%D8%A8%D9%84%D8%B5-%D8%AF%D8%A7%D9%83%D9%8A"
+        },
+        {
+            "name": "فانيلا V1 (1506C / 1512 HSP)",
+            "folder": "C:\\Users\\who am i\\Downloads\\AbouAmmarChannels\\ملف قنوات فانيلا 90% 1506C 1512 HSP V1",
+            "file_name": "VANILLA 1506C 1512 HSP V1_masrawysat_AR.bin",
+            "match_pattern": "*VANILLA*V1*.bin",
+            "url": "https://masrawysat.com/chs/%D9%85%D9%84%D9%81-%D9%82%D9%86%D9%88%D8%A7%D8%AA-%D9%81%D8%A7%D9%86%D9%8A%D9%84%D8%A7-90-1506C-1512-HSP-V1"
+        },
+        {
+            "name": "فانيلا V2 (HSP V2)",
+            "folder": "C:\\Users\\who am i\\Downloads\\AbouAmmarChannels\\ملف قنوات فانيلا HSP V2",
+            "file_name": "VANILLA HSP V2_masrawysat_AR.bin",
+            "match_pattern": "*VANILLA*V2*.bin",
+            "url": "https://masrawysat.com/chs/%D9%85%D9%84%D9%81-%D9%82%D9%86%D9%88%D8%A7%D8%AA-%D9%81%D8%A7%D9%86%D9%8A%D9%84%D8%A7-HSP-V2"
+        }
+    ],
+    "theme": "ivory_gold"
+}

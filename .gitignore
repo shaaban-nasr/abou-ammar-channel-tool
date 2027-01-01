@@ -1,13 +1,15 @@
-# Local credentials & secrets
-*.dat
-ms_cred.dat
-
-# Channel list binaries & backups
-*.bin
-*.bak
-_نسخ_أصلية_قبل_التعديل/
-
-# Compiled binaries (optional local build)
-*.exe
-*.bat
-*.log
+﻿__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+.venv/
+venv/
+env/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+python-v2/__pycache__/
+python-v2/**/__pycache__/
+python-v2/*.pyc

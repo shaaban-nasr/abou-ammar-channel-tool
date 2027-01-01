@@ -1,0 +1,183 @@
+"""قراءة وتعديل بصمة ملفات القنوات (db15S) بترميز ISO-8859-6."""
+
+from __future__ import annotations
+
+import re
+import shutil
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+ENCODING = "iso-8859-6"
+MAGIC_HEADER = b"db15S"
+SLOT_LEN = 41
+MAX_LINE_BYTES = SLOT_LEN - 1  # 40 بايت كحد أقصى لكل سطر
+
+
+def find_signature_record(data: bytes | bytearray, b0: int, b1: int) -> int:
+    """يبحث عن بداية سجل البصمة مثل 0x1B61..0x1B65 متبوعاً بـ 0x46 0x00."""
+    pattern = bytes((b0, b1, 0x46, 0x00))
+    idx = data.find(pattern)
+    if idx != -1 and idx < len(data) - 6:
+        return idx
+    return -1
+
+
+def find_name_slot(data: bytes | bytearray, rec_start: int, max_scan: int) -> int:
+    """يبحث داخل السجل عن بداية اسم القناة (مع بادئة 0x02 أو نص إنجليزي مثل Test)."""
+    limit = min(len(data) - 42, rec_start + max_scan)
+    for i in range(rec_start + 30, limit + 1):
+        if data[i] == 0x01 and data[i + 1] in (0x01, 0x02) and data[i + 2] == 0x02:
+            return i + 3
+    for i in range(rec_start + 30, limit + 1):
+        if data[i] == 0x01 and data[i + 1] == 0x01 and data[i + 2] >= 0x20:
+            return i + 3
+    return -1
+
+
+def get_bin_file_date(data: bytes | bytearray) -> str | None:
+    """يقرأ تاريخ الملف الأصلي من السجل 0x1B65 بدون أي تعديل."""
+    idx63 = find_signature_record(data, 0x63, 0x1B)
+    idx64 = find_signature_record(data, 0x64, 0x1B)
+    idx65 = find_signature_record(data, 0x65, 0x1B)
+    if idx63 < 0 or idx64 < 0 or idx65 < 0:
+        return None
+
+    rec_len = idx64 - idx63
+    n63 = find_name_slot(data, idx63, min(64, rec_len))
+    if n63 < 0:
+        return None
+
+    pfx_rel = (n63 - 1) - idx63
+    d_start = idx65 + pfx_rel + 1
+    d_end = d_start
+    while d_end < d_start + MAX_LINE_BYTES and d_end < len(data) and data[d_end] != 0:
+        d_end += 1
+
+    if d_end <= d_start:
+        return None
+    return data[d_start:d_end].decode(ENCODING, errors="replace").strip()
+
+
+def encode_line_length(text: str) -> int:
+    """يحسب عدد البايتات الفعلي للنص بترميز ISO-8859-6."""
+    return len(text.encode(ENCODING, errors="replace"))
+
+
+def patch_bin_signature(
+    file_path: Path | str,
+    backup_dir: Path | str,
+    line1: str,
+    line2: str,
+    line3: str,
+    line4: str,
+    dry_run: bool = False,
+) -> str:
+    """يطبّق البصمة الخماسية على الملف مع ترك التاريخ (0x1B65) كما هو."""
+    fp = Path(file_path)
+    if not fp.exists():
+        return f"تخطّي: الملف غير موجود -> {fp}"
+
+    data = bytearray(fp.read_bytes())
+    if len(data) < 64:
+        return f"خطأ: حجم الملف صغير جداً -> {fp.name}"
+
+    magic = bytes(data[:5])
+    if magic != MAGIC_HEADER:
+        magic_text = magic.decode("ascii", errors="replace")
+        return f"خطأ: هيدر غير مدعوم ({magic_text}) في {fp.name}"
+
+    idx61 = find_signature_record(data, 0x61, 0x1B)
+    idx62 = find_signature_record(data, 0x62, 0x1B)
+    idx63 = find_signature_record(data, 0x63, 0x1B)
+    idx64 = find_signature_record(data, 0x64, 0x1B)
+    idx65 = find_signature_record(data, 0x65, 0x1B)
+
+    if min(idx61, idx62, idx63, idx64) < 0:
+        return f"تحذير: لم يتم العثور على جميع سجلات البصمة (0x1B61..0x1B64) في {fp.name}"
+
+    rec_len = idx64 - idx63
+    n63 = find_name_slot(data, idx63, min(64, rec_len))
+    if n63 < 0:
+        return f"خطأ: لم يتم العثور على بداية اسم القناة (0x02) في {fp.name}"
+
+    pfx_rel = (n63 - 1) - idx63
+
+    # ترميز الأسطر الأربعة والتحقق من الطول
+    b_lines = []
+    for text in (line1, line2, line3, line4):
+        try:
+            encoded = text.encode(ENCODING)
+        except UnicodeEncodeError:
+            return f"خطأ: النص '{text}' يحتوي على أحرف غير مدعومة في ترميز ISO-8859-6."
+        if len(encoded) > MAX_LINE_BYTES:
+            return f"خطأ: أحد السطور أطول من {MAX_LINE_BYTES} بايت!"
+        b_lines.append(encoded)
+
+    # نسخة احتياطية قبل التعديل
+    if not dry_run:
+        bak_root = Path(backup_dir)
+        bak_root.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        bak_path = bak_root / f"{fp.stem}_{stamp}.bin"
+        shutil.copy2(fp, bak_path)
+
+    orig_len = len(data)
+    for rec_idx, encoded in zip((idx61, idx62, idx63, idx64), b_lines):
+        pfx_pos = rec_idx + pfx_rel
+        txt_pos = pfx_pos + 1
+        data[pfx_pos] = 0x02
+        data[txt_pos : txt_pos + SLOT_LEN] = b"\x00" * SLOT_LEN
+        data[txt_pos : txt_pos + len(encoded)] = encoded
+
+    file_date = get_bin_file_date(data) or "غير موجود"
+
+    check_str = data.decode(ENCODING, errors="ignore")
+    old_hits = len(re.findall(r"masrawysat|مصراو", check_str, flags=re.IGNORECASE))
+
+    if not dry_run:
+        fp.write_bytes(data)
+
+    mode_tag = "[تجربة] " if dry_run else ""
+    return (
+        f"{mode_tag}تم: {fp.name} | الحجم={len(data)}/{orig_len} | "
+        f"بقايا مصراوي={old_hits} | تاريخ الملف='{file_date}'"
+    )
+
+
+def get_file_status_info(target: dict[str, Any]) -> dict[str, Any]:
+    """يعيد حالة ملف القنوات (سليم / قديم >= 30 يوم / غير موجود)."""
+    fp = Path(target["folder"]) / target["file_name"]
+    if not fp.exists():
+        return {
+            "state": "missing",
+            "info": "غير موجود",
+            "date_text": "--/--/----",
+            "age_days": -1,
+        }
+
+    stat = fp.stat()
+    kb = round(stat.st_size / 1024, 1)
+    file_date = get_bin_file_date(fp.read_bytes())
+
+    now = datetime.now()
+    modified = datetime.fromtimestamp(stat.st_mtime)
+    age_days = (now - modified).total_seconds() / 86400
+
+    if file_date and re.match(r"^\d{1,2}/\d{1,2}/\d{4}$", file_date):
+        try:
+            dt = datetime.strptime(file_date, "%d/%m/%Y")
+            age_days = (now - dt).total_seconds() / 86400
+        except ValueError:
+            pass
+
+    state = "stale" if age_days >= 30 else "ok"
+    age_label = "  ⚠ يحتاج تحديث" if age_days >= 30 else ""
+    dt_show = file_date or modified.strftime("%d/%m/%Y")
+
+    return {
+        "state": state,
+        "info": f"{kb} KB  •  تاريخ: {dt_show}{age_label}",
+        "date_text": dt_show,
+        "age_days": int(age_days),
+    }
