@@ -47,7 +47,14 @@ from ui.theme import THEME_LABELS, apply_theme
 
 
 def _add_soft_shadow(widget: QWidget, blur: int = 18, y_offset: int = 4, alpha: int = 16) -> None:
-    """يضيف ظلاً ناعماً للبطاقات البيضاء."""
+    """يضيف ظلاً ناعماً للبطاقات البيضاء بدون إطار ثقيل.
+
+    Args:
+        widget: الويدجت المراد إضافة الظل له.
+        blur: نسبة تشتّت الظل.
+        y_offset: إزاحة الظل رأسياً.
+        alpha: شفافية الظل (0..255).
+    """
     shadow = QGraphicsDropShadowEffect(widget)
     shadow.setBlurRadius(blur)
     shadow.setOffset(0, y_offset)
@@ -62,12 +69,17 @@ class AutoDownloadWorker(QThread):
     finished_signal = Signal(int, int)
 
     def __init__(self, cfg: dict[str, Any], username: str, password: str) -> None:
+        """يجهّز الخيط بنسخة الإعدادات وبيانات الدخول (بدون لمس الواجهة)."""
         super().__init__()
         self.cfg = cfg
         self.username = username
         self.password = password
 
     def run(self) -> None:
+        """يسجّل الدخول ثم لكل هدف: يحمّل الملف ويطبّق البصمة، مع إرسال رسائل للواجهة.
+
+        يُرسل log_signal لكل خطوة، و finished_signal(نجح، فشل) في النهاية دائماً.
+        """
         succeeded = 0
         failed = 0
         try:
@@ -105,6 +117,7 @@ class SettingsDialog(QDialog):
     """نافذة الإعدادات والأدوات الإضافية كلها جوه زر ⚙ واحد."""
 
     def __init__(self, parent: MainWindow) -> None:
+        """يبني نافذة الإعدادات: الحساب، مجلد التحميلات، الأدوات، والمظهر."""
         super().__init__(parent)
         self._main = parent
         self.setWindowTitle("الإعدادات")
@@ -189,6 +202,7 @@ class SettingsDialog(QDialog):
         layout.addWidget(btn_close)
 
     def _browse_dl(self) -> None:
+        """يفتح منتقي مجلد ويحفظ مجلد التحميلات الجديد في config.json."""
         chosen = QFileDialog.getExistingDirectory(self, "اختر مجلد التحميلات", self.dl_edit.text())
         if chosen:
             self.dl_edit.setText(chosen)
@@ -197,6 +211,11 @@ class SettingsDialog(QDialog):
             self._main.set_status(f"تم تغيير مجلد التحميلات إلى: {chosen}", "ok")
 
     def _set_theme(self, key: str) -> None:
+        """يبدّل مظهر البرنامج فورياً ويحفظ الاختيار في config.json.
+
+        Args:
+            key: مفتاح الثيم ('ivory_gold' أو 'navy_gold').
+        """
         for name, btn in self.theme_buttons.items():
             btn.setChecked(name == key)
         self._main.cfg["theme"] = key
@@ -206,7 +225,10 @@ class SettingsDialog(QDialog):
 
 
 class MainWindow(QMainWindow):
+    """النافذة الرئيسية المختصرة: ٣ بطاقات حالة + بصمة + ٣ أزرار + شريط حالة."""
+
     def __init__(self) -> None:
+        """يحمّل الإعدادات، يبني الواجهة، يحدّث البطاقات والمعاينة، ويشغّل الساعة."""
         super().__init__()
         self.cfg = load_config()
         self._worker: AutoDownloadWorker | None = None
@@ -232,6 +254,7 @@ class MainWindow(QMainWindow):
         self._update_clock()
 
     def _build_ui(self) -> None:
+        """يرتّب عناصر الواجهة من الأعلى للأسفل بدون بانر أو أزرار مكررة."""
         root = QWidget()
         self.setCentralWidget(root)
         main_layout = QVBoxLayout(root)
@@ -444,9 +467,16 @@ class MainWindow(QMainWindow):
         main_layout.addWidget(strip)
 
     def _update_clock(self) -> None:
+        """يحدّث الساعة الحية في الهيدر كل ثانية."""
         self.clock_label.setText(datetime.now().strftime("%H:%M:%S"))
 
     def set_status(self, message: str, level: str = "ok") -> None:
+        """يكتب رسالة مختصرة في شريط الحالة ويلوّن النقطة حسب الخطورة.
+
+        Args:
+            message: نص الرسالة.
+            level: 'ok' (أخضر) أو 'warn' (ذهبي) أو 'err' (أحمر).
+        """
         self.strip_dot.setProperty("level", level)
         style = self.style()
         style.unpolish(self.strip_dot)
@@ -456,15 +486,21 @@ class MainWindow(QMainWindow):
         self.strip_text.setText(f"[{ts}]  {message}")
 
     def _load_initial_values(self) -> None:
+        """يملأ حقول البصمة الأربعة بالقيم المحفوظة في config.json عند التشغيل."""
         for i in range(4):
             self.line_inputs[i].setText(self.cfg.get(f"line{i + 1}", ""))
 
     def _save_ui_to_config(self) -> None:
+        """يحفظ نصوص البصمة الحالية من الحقول إلى config.json قبل أي عملية."""
         for i in range(4):
             self.cfg[f"line{i + 1}"] = self.line_inputs[i].text().strip()
         save_config(self.cfg)
 
     def update_preview_and_counters(self) -> None:
+        """يحدّث عدّاد البايتات ومعاينة الرسيفر الحية فور كتابة أي سطر.
+
+        لون العدّاد: أخضر/ذهبي طبيعي، برتقالي فوق 32 بايت، أحمر فوق 38 بايت.
+        """
         for i in range(4):
             text = self.line_inputs[i].text()
             byte_len = encode_line_length(text)
@@ -481,6 +517,7 @@ class MainWindow(QMainWindow):
             self.preview_labels[i].setText(text if text else "—")
 
     def update_status_cards(self) -> None:
+        """يقرأ حالة ملفات القنوات الثلاثة ويحدّث ألوان النقاط وسطر التاريخ في المعاينة."""
         first_date = ""
 
         for i in range(min(3, len(self.status_dots))):
@@ -499,6 +536,7 @@ class MainWindow(QMainWindow):
         self.preview_labels[4].setText(first_date or datetime.now().strftime("%d/%m/%Y"))
 
     def _on_ms_account(self) -> None:
+        """يفتح نافذة حساب مصراوي سات (تُستدعى من زر ⚙)."""
         dlg = MsAccountDialog(self)
         if dlg.exec() and dlg.saved:
             creds = load_ms_credentials()
@@ -506,6 +544,7 @@ class MainWindow(QMainWindow):
                 self.set_status(f"تم حفظ حساب مصراوي سات ({creds[0]}) مشفراً محلياً", "ok")
 
     def _on_auto_download(self) -> None:
+        """يبدأ التحميل التلقائي + البصمة في خيط خلفي، ويطلب الحساب لو مش محفوظ."""
         if self._worker and self._worker.isRunning():
             return
         self._save_ui_to_config()
@@ -527,6 +566,12 @@ class MainWindow(QMainWindow):
         self._worker.start()
 
     def _on_download_finished(self, succeeded: int, failed: int) -> None:
+        """يستقبل نتيجة AutoDownloadWorker: يعيد تفعيل الأزرار ويحدّث البطاقات والحالة.
+
+        Args:
+            succeeded: عدد الملفات اللي اتحمّلت واتبصمت بنجاح.
+            failed: عدد الملفات اللي فشلت.
+        """
         self.btn_auto.setEnabled(True)
         self.btn_patch.setEnabled(True)
         self.update_status_cards()
@@ -536,12 +581,14 @@ class MainWindow(QMainWindow):
             self.set_status(f"انتهت العملية: نجح {succeeded} / فشل {failed}", "err")
 
     def _on_open_links(self) -> None:
+        """يفتح صفحات تحميل الملفات الثلاثة على مصراوي سات في المتصفح."""
         self._save_ui_to_config()
         for target in self.cfg["targets"]:
             webbrowser.open(target["url"])
         self.set_status("تم فتح صفحات التحميل في المتصفح", "ok")
 
     def _on_pull_and_patch(self) -> None:
+        """يسحب أحدث الملفات من التحميلات ثم يطبّق البصمة على كل الأهداف."""
         try:
             self._save_ui_to_config()
             logs = pull_from_downloads(self.cfg, str(get_downloads_dir(self.cfg)))
@@ -552,6 +599,7 @@ class MainWindow(QMainWindow):
             self.set_status(f"خطأ: {exc}", "err")
 
     def _on_patch_only(self) -> None:
+        """يطبّق البصمة على الملفات الحالية بس بدون تحميل (الزر الثاني)."""
         try:
             self._save_ui_to_config()
             self._apply_patch_to_all()
@@ -561,6 +609,7 @@ class MainWindow(QMainWindow):
             self.set_status(f"خطأ: {exc}", "err")
 
     def _apply_patch_to_all(self) -> None:
+        """يمرّ على الأهداف الثلاثة ويستدعي patch_bin_signature لكل ملف مع نسخة احتياطية."""
         for target in self.cfg["targets"]:
             fp = Path(target["folder"]) / target["file_name"]
             patch_bin_signature(
@@ -574,6 +623,7 @@ class MainWindow(QMainWindow):
             )
 
     def _on_copy_usb(self) -> None:
+        """يكتشف فلاشات USB وينسخ ملفات القنوات داخل فولدر منظّم، ثم يفتحه."""
         try:
             usbs = get_removable_drives()
             if not usbs:
@@ -603,6 +653,7 @@ class MainWindow(QMainWindow):
             self.set_status(f"خطأ أثناء النسخ للفلاشة: {exc}", "err")
 
     def _on_restore_backup(self) -> None:
+        """يفتح نافذة استرجاع النسخ الاحتياطية (تُستدعى من زر ⚙)."""
         try:
             if not list_backups(self.cfg["backup_dir"]):
                 QMessageBox.information(self, "استرجاع نسخة", "لا توجد نسخ احتياطية حتى الآن.")
@@ -615,6 +666,7 @@ class MainWindow(QMainWindow):
             self.set_status(f"خطأ أثناء الاسترجاع: {exc}", "err")
 
     def _on_open_output_folder(self) -> None:
+        """يفتح مجلد AbouAmmarChannels في مستكشف ويندوز."""
         folder = Path(self.cfg["targets"][0]["folder"]).parent if self.cfg.get("targets") else None
         if folder and folder.exists() and os.name == "nt":
             os.startfile(str(folder))  # type: ignore[attr-defined]

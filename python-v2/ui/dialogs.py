@@ -33,6 +33,7 @@ class MsAccountDialog(QDialog):
     """نافذة إدخال وحفظ بيانات حساب مصراوي سات مشفرة بـ DPAPI."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
+        """يبني نافذة إدخال الحساب ويملأ اسم المستخدم إن كان محفوظاً مسبقاً."""
         super().__init__(parent)
         self.setWindowTitle("حساب مصراوي سات (العضوية الذهبية)")
         self.setFixedSize(440, 275)
@@ -84,12 +85,14 @@ class MsAccountDialog(QDialog):
         self.btn_save.clicked.connect(self._on_save)
 
     def _on_clear(self) -> None:
+        """يمسح بيانات الحساب المشفّرة من الجهاز ويفرغ الحقول."""
         clear_ms_credentials()
         self.user_input.clear()
         self.pass_input.clear()
         self.status_label.setText("تم مسح بيانات الحساب المحفوظة.")
 
     def _on_save(self) -> None:
+        """يختبر تسجيل الدخول أولاً، ولو نجح يحفظ البيانات مشفّرة ويغلق النافذة."""
         user = self.user_input.text().strip()
         pwd = self.pass_input.text()
         if not user or not pwd:
@@ -120,6 +123,7 @@ class RestoreBackupDialog(QDialog):
         targets: list[dict[str, Any]],
         parent: QWidget | None = None,
     ) -> None:
+        """يعرض قائمة النسخ الاحتياطية مرتّبة من الأحدث للأقدم لاختيار واحدة."""
         super().__init__(parent)
         self.setWindowTitle("استرجاع نسخة احتياطية")
         self.setMinimumSize(560, 390)
@@ -160,6 +164,7 @@ class RestoreBackupDialog(QDialog):
         btn_restore.clicked.connect(self._on_restore)
 
     def _on_restore(self) -> None:
+        """يسترجع النسخة المحددة إلى مسارها الأصلي ويغلق النافذة عند النجاح."""
         idx = self.list_widget.currentRow()
         if idx < 0 or idx >= len(self._backups):
             return

@@ -56,6 +56,14 @@ _NAVY = {
 
 
 def _build_qss(c: dict[str, str]) -> str:
+    """يبني ورقة تنسيق QSS كاملة من لوحة ألوان واحدة.
+
+    Args:
+        c: قاموس ألوان الثيم (خلفية، بطاقات، نص، ذهبي، معاينة داكنة...).
+
+    Returns:
+        نص QSS يُطبّق على QApplication.
+    """
     return f"""
 QWidget {{
     background-color: {c['bg']};
@@ -222,12 +230,27 @@ APP_STYLE = THEMES["ivory_gold"]
 
 
 def get_theme_qss(name: str = "ivory_gold") -> str:
-    """يعيد تنسيق الثيم المطلوب، مع الرجوع للعاجي عند أي اسم غير معروف."""
+    """يعيد تنسيق الثيم المطلوب، مع الرجوع للعاجي عند أي اسم غير معروف.
+
+    Args:
+        name: مفتاح الثيم ('ivory_gold' أو 'navy_gold').
+
+    Returns:
+        نص QSS للثيم.
+    """
     return THEMES.get(name, APP_STYLE)
 
 
 def apply_theme(app, name: str) -> None:
-    """يطبّق الثيم على التطبيق ويعيد تحميل تنسيقات كل النوافذ المفتوحة."""
+    """يطبّق الثيم على التطبيق ويعيد تحميل تنسيقات كل النوافذ المفتوحة.
+
+    إعادة الـ polish لازمة عشان تتحدّث ألوان خصائص QSS مثل `[state=...]`
+    على الويدجتات اللي ظاهرة بالفعل دون إعادة تشغيل البرنامج.
+
+    Args:
+        app: كائن QApplication.
+        name: مفتاح الثيم المطلوب.
+    """
     app.setStyleSheet(get_theme_qss(name))
     style = app.style()
     for widget in app.allWidgets():

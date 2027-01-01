@@ -1,4 +1,10 @@
-"""تسجيل الدخول والتحميل التلقائي لملفات القنوات من موقع مصراوي سات."""
+"""تسجيل الدخول والتحميل التلقائي لملفات القنوات من موقع مصراوي سات.
+
+التفاعل يتم عبر جلسة requests تحمل كوكيز تسجيل الدخول:
+1) POST إلى login.php باسم المستخدم وMD5 كلمة المرور.
+2) GET صفحة الملف لاستخراج رمز CSRF.
+3) POST بنموذج التحميل، ثم التحقق من الهيدر db15S قبل الاستبدال.
+"""
 
 from __future__ import annotations
 
@@ -21,11 +27,24 @@ USER_AGENT = (
 
 
 def _md5_hex(text: str) -> str:
+    """يحسب MD5 بنص صغير (vBulletin يستعمل MD5 لتسجيل الدخول)."""
     return hashlib.md5(text.encode("utf-8")).hexdigest().lower()
 
 
 def login_masrawysat(username: str, plain_password: str) -> requests.Session:
-    """يسجّل الدخول ويعيد جلسة requests.Session جاهزة للتحميل."""
+    """يسجّل الدخول إلى مصراوي سات ويعيد جلسة جاهزة للتحميل.
+
+    Args:
+        username: اسم المستخدم أو البريد.
+        plain_password: كلمة المرور (تُحوّل لـ MD5 ولا تُرسل كنص صريح).
+
+    Returns:
+        كائن requests.Session يحتوي على كوكيز الجلسة المسجّلة.
+
+    Raises:
+        ValueError: لو ردّ الموقع يحتوي على رسالة خطأ في البيانات.
+        requests.HTTPError: لو فشل الطلب على مستوى HTTP.
+    """
     session = requests.Session()
     session.headers.update({"User-Agent": USER_AGENT})
 
@@ -58,7 +77,26 @@ def download_ms_file(
     target: dict[str, Any],
     backup_dir: Path | str,
 ) -> str:
-    """يحمّل ملف القنوات من الصفحة المحددة ويتحقق من صيغته db15S قبل الاستبدال."""
+    """يحمّل ملف القنوات من صفحة الهدف ويتحقق من صيغته db15S قبل الاستبدال.
+
+    الخطوات:
+    1) يجلب صفحة التحميل ويستخرج رمز CSRF.
+    2) يرسل طلب التحميل (POST) بنفس الجلسة المسجّلة.
+    3) يرفض الملف لو صغير جداً أو مش بادئاً بـ b"db15S" (لتفادي حفظ صفحة خطأ).
+    4) ياخد نسخة احتياطية للملف القديم ثم يكتب الملف الجديد.
+
+    Args:
+        session: جلسة مسجّلة من login_masrawysat.
+        target: قاموس أحد الأهداف من config.json (url / folder / file_name).
+        backup_dir: مجلد النسخ الاحتياطية.
+
+    Returns:
+        رسالة تأكيد فيها اسم الهدف وحجم الملف بالـ KB.
+
+    Raises:
+        PermissionError: لو الموقع طلب تسجيل الدخول أو انتهت الجلسة.
+        ValueError: لو الملف المحمّل غير صالح.
+    """
     url = target["url"]
     page = session.get(url, timeout=25)
     page.raise_for_status()

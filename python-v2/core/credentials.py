@@ -1,4 +1,8 @@
-"""تخزين بيانات حساب مصراوي سات محلياً ومشفرة عبر Windows DPAPI."""
+"""تخزين بيانات حساب مصراوي سات محلياً ومشفرة عبر Windows DPAPI.
+
+كلمة المرور لا تُحفظ كنص صريح ولا تُرفع لأي مكان: تُشفّر بمفتاح مرتبط
+بحساب مستخدم ويندوز الحالي فقط، فلا يمكن فكّها على جهاز أو لمستخدم آخر.
+"""
 
 from __future__ import annotations
 
@@ -11,7 +15,13 @@ from pathlib import Path
 
 
 def get_cred_file_path() -> Path:
-    """مسار ملف البيانات المشفّرة داخل %APPDATA%\\AbouAmmarTool."""
+    """يعيد مسار ملف البيانات المشفّرة داخل %APPDATA%\\AbouAmmarTool.
+
+    ينشئ المجلد إذا لم يكن موجوداً.
+
+    Returns:
+        كائن Path لملف ms_cred_py.dat.
+    """
     appdata = os.environ.get("APPDATA") or str(Path.home())
     folder = Path(appdata) / "AbouAmmarTool"
     folder.mkdir(parents=True, exist_ok=True)
@@ -19,6 +29,8 @@ def get_cred_file_path() -> Path:
 
 
 class _DATA_BLOB(ctypes.Structure):
+    """بنية DATA_BLOB المطلوبة من دوال CryptProtectData / CryptUnprotectData."""
+
     _fields_ = [
         ("cbData", wintypes.DWORD),
         ("pbData", ctypes.POINTER(ctypes.c_char)),
@@ -26,7 +38,19 @@ class _DATA_BLOB(ctypes.Structure):
 
 
 def _dpapi_protect(raw: bytes) -> bytes:
-    """يشفّر البيانات باستخدام Windows DPAPI للمستخدم الحالي فقط."""
+    """يشفّر البيانات باستخدام Windows DPAPI للمستخدم الحالي فقط.
+
+    على غير ويندوز يعيد البيانات كما هي (لا يوجد DPAPI).
+
+    Args:
+        raw: البايتات الأصلية المراد تشفيرها.
+
+    Returns:
+        البايتات المشفّرة.
+
+    Raises:
+        OSError: لو فشلت عملية التشفير.
+    """
     if os.name != "nt":
         return raw
     crypt32 = ctypes.windll.crypt32
@@ -41,11 +65,22 @@ def _dpapi_protect(raw: bytes) -> bytes:
     try:
         return ctypes.string_at(out_blob.pbData, out_blob.cbData)
     finally:
+        # تحرير الذاكرة اللي خصّصها النظام للـ blob الناتج
         kernel32.LocalFree(out_blob.pbData)
 
 
 def _dpapi_unprotect(encrypted: bytes) -> bytes:
-    """يفك تشفير البيانات المحفوظة عبر Windows DPAPI."""
+    """يفك تشفير البيانات المحفوظة عبر Windows DPAPI.
+
+    Args:
+        encrypted: البايتات المشفّرة السابقة.
+
+    Returns:
+        البايتات الأصلية بعد فك التشفير.
+
+    Raises:
+        OSError: لو فشل فك التشفير (مثلاً نُقل الملف لجهاز تاني).
+    """
     if os.name != "nt":
         return encrypted
     crypt32 = ctypes.windll.crypt32
@@ -64,7 +99,15 @@ def _dpapi_unprotect(encrypted: bytes) -> bytes:
 
 
 def save_ms_credentials(username: str, plain_password: str) -> None:
-    """يحفظ اسم المستخدم وكلمة المرور مشفّرة محلياً."""
+    """يحفظ اسم المستخدم وكلمة المرور مشفّرة محلياً في ملف JSON.
+
+    اسم المستخدم يُحفظ كنص عادي للعرض، أما كلمة المرور فتُشفّر بـ DPAPI
+    ثم تُحوّل إلى Base64 لتخزينها بأمان داخل JSON.
+
+    Args:
+        username: اسم المستخدم أو البريد على مصراوي سات.
+        plain_password: كلمة المرور غير المشفّرة.
+    """
     enc_bytes = _dpapi_protect(plain_password.encode("utf-8"))
     payload = {
         "user": username,
@@ -74,7 +117,11 @@ def save_ms_credentials(username: str, plain_password: str) -> None:
 
 
 def load_ms_credentials() -> tuple[str, str] | None:
-    """يعيد (username, password) أو None إن لم يوجد حساب محفوظ."""
+    """يقرأ الحساب المحفوظ ويفك تشفير كلمة المرور.
+
+    Returns:
+        زوج (username, password) أو None لو مفيش حساب محفوظ أو فشل فك التشفير.
+    """
     path = get_cred_file_path()
     if not path.exists():
         return None
@@ -87,11 +134,12 @@ def load_ms_credentials() -> tuple[str, str] | None:
         plain = _dpapi_unprotect(base64.b64decode(enc_b64)).decode("utf-8")
         return user, plain
     except Exception:
+        # أي فشل (ملف تالف / جهاز تاني) يُعتبر كأن مفيش حساب محفوظ
         return None
 
 
 def clear_ms_credentials() -> None:
-    """يحذف ملف بيانات الحساب المحفوظ."""
+    """يحذف ملف بيانات الحساب المحفوظ نهائياً من الجهاز."""
     path = get_cred_file_path()
     if path.exists():
         path.unlink()
